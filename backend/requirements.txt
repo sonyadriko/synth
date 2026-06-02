@@ -1,0 +1,16 @@
+fastapi
+uvicorn[standard]
+audiocraft
+torch
+torchaudio
+xformers
+einops
+flashy
+hydra-core
+hydra_colorlog
+julius
+num2words
+sentencepiece
+librosa
+torchmetrics
+av

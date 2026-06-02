@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SYNTH.AI — Music Generator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            deep: '#070a13',
+            base: '#0c1021',
+            surface: '#111630',
+            'surface-light': '#1a2044',
+            border: '#1e2650',
+            'border-glow': '#2d3a7a',
+            dim: '#7b83b5',
+            muted: '#4a5280',
+            neon: '#00e5ff',
+            'neon-dim': '#006d7a',
+            magenta: '#ff2d78',
+            violet: '#b24dff',
+            gold: '#ffd740',
+          },
+          fontFamily: {
+            display: ['Orbitron', 'sans-serif'],
+            mono: ['Space Mono', 'monospace'],
+          },
+          borderRadius: {
+            card: '16px',
+          },
+          animation: {
+            'fade-up': 'fadeUp 0.6s ease-out both',
+            'fade-down': 'fadeDown 0.8s ease-out',
+            'pulse-glow': 'pulseGlow 3s ease-in-out infinite',
+            'badge-pulse': 'badgePulse 2s ease-in-out infinite',
+            'shake': 'shake 0.4s ease-out',
+            'spin-slow': 'spin 0.7s linear infinite',
+          },
+          keyframes: {
+            fadeUp: {
+              from: { opacity: '0', transform: 'translateY(20px)' },
+              to: { opacity: '1', transform: 'translateY(0)' },
+            },
+            fadeDown: {
+              from: { opacity: '0', transform: 'translateY(-20px)' },
+              to: { opacity: '1', transform: 'translateY(0)' },
+            },
+            pulseGlow: {
+              '0%, 100%': { filter: 'drop-shadow(0 0 12px rgba(0,229,255,0.3))' },
+              '50%': { filter: 'drop-shadow(0 0 24px rgba(0,229,255,0.3)) drop-shadow(0 0 4px #00e5ff)' },
+            },
+            badgePulse: {
+              '0%, 100%': { opacity: '1' },
+              '50%': { opacity: '0.6' },
+            },
+            shake: {
+              '0%, 100%': { transform: 'translateX(0)' },
+              '20%': { transform: 'translateX(-6px)' },
+              '40%': { transform: 'translateX(6px)' },
+              '60%': { transform: 'translateX(-3px)' },
+              '80%': { transform: 'translateX(3px)' },
+            },
+          },
+        },
+      },
+    }
+  </script>
+  <script src="https://unpkg.com/wavesurfer.js@7"></script>
+  <style>
+    /* Slider & scrollbar — Tailwind can't target these */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #0c1021;
+      border-radius: 3px;
+      outline: none;
+      position: relative;
+      z-index: 2;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 22px; height: 22px;
+      background: #00e5ff;
+      border-radius: 50%;
+      cursor: pointer;
+      box-shadow: 0 0 12px rgba(0,229,255,0.3), 0 0 4px #00e5ff;
+      transition: transform 0.15s, box-shadow 0.15s;
+      position: relative; z-index: 3;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      box-shadow: 0 0 20px rgba(0,229,255,0.3), 0 0 6px #00e5ff;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 22px; height: 22px;
+      background: #00e5ff; border: none; border-radius: 50%;
+      cursor: pointer;
+      box-shadow: 0 0 12px rgba(0,229,255,0.3);
+    }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #070a13; }
+    ::-webkit-scrollbar-thumb { background: #1e2650; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #2d3a7a; }
+  </style>
+</head>
+<body class="bg-deep font-mono text-white min-h-screen overflow-x-hidden relative">
+  <!-- Animated background -->
+  <canvas id="bgCanvas" class="fixed inset-0 z-0 opacity-40"></canvas>
+  <div class="fixed inset-0 z-[1] pointer-events-none opacity-50"
+       style="background-image:url('data:image/svg+xml,%3Csvg viewBox=%270 0 256 256%27 xmlns=%27http://www.w3.org/2000/svg%27%3E%3Cfilter id=%27n%27%3E%3CfeTurbulence type=%27fractalNoise%27 baseFrequency=%270.9%27 numOctaves=%274%27 stitchTiles=%27stitch%27/%3E%3C/filter%3E%3Crect width=%27100%25%27 height=%27100%25%27 filter=%27url(%23n)%27 opacity=%270.04%27/%3E%3C/svg%3E');background-repeat:repeat">
+  </div>
+
+  <div class="relative z-[2] w-full max-w-[600px] mx-auto px-5 py-10 pb-[60px] min-h-screen flex flex-col">
+    <!-- Header -->
+    <header class="text-center mb-12 animate-fade-down">
+      <div class="flex flex-col items-center gap-4">
+        <div class="w-14 h-14 text-neon animate-pulse-glow">
+          <svg viewBox="0 0 48 48" fill="none" class="w-full h-full">
+            <rect x="4" y="20" width="4" height="8" rx="2" fill="currentColor" opacity="0.6"/>
+            <rect x="12" y="14" width="4" height="20" rx="2" fill="currentColor" opacity="0.75"/>
+            <rect x="20" y="8" width="4" height="32" rx="2" fill="currentColor"/>
+            <rect x="28" y="12" width="4" height="24" rx="2" fill="currentColor" opacity="0.85"/>
+            <rect x="36" y="16" width="4" height="16" rx="2" fill="currentColor" opacity="0.7"/>
+            <rect x="44" y="22" width="4" height="4" rx="2" fill="currentColor" opacity="0.5"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-display text-[2.4rem] font-extrabold tracking-[0.15em]"
+              style="text-shadow:0 0 30px rgba(0,229,255,0.3)">
+            SYNTH<span class="text-neon">.AI</span>
+          </h1>
+          <p class="font-mono text-xs text-dim tracking-[0.2em] uppercase mt-1">Describe it. Generate it. Feel it.</p>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex flex-col gap-5">
+      <!-- Card 01 — Prompt -->
+      <div class="card bg-surface border border-border rounded-card p-6 relative overflow-hidden animate-fade-up
+                  hover:border-border-glow transition-colors">
+        <div class="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-neon-dim to-transparent opacity-50"></div>
+        <div class="flex items-center gap-3 mb-4">
+          <span class="font-display text-[0.65rem] font-bold text-neon tracking-widest opacity-70">01</span>
+          <span class="font-display text-xs font-semibold text-dim tracking-wider uppercase">Describe Your Sound</span>
+        </div>
+        <textarea
+          id="prompt" rows="3" maxlength="500"
+          class="w-full bg-base border border-border rounded-[10px] p-4 text-white font-mono text-sm leading-relaxed
+                 resize-y transition-all duration-300 focus:outline-none focus:border-neon-dim
+                 placeholder:text-muted placeholder:italic"
+          style="box-shadow:none; transition:border-color 0.3s, box-shadow 0.3s"
+          onfocus="this.style.boxShadow='0 0 0 3px rgba(0,229,255,0.3), inset 0 0 20px rgba(0,229,255,0.03)'"
+          onblur="this.style.boxShadow='none'"
+          placeholder="upbeat lo-fi hip hop with vinyl crackle..."
+        ></textarea>
+        <div class="flex justify-between items-center mt-2">
+          <span class="text-[0.7rem] text-muted">Be specific — instruments, mood, genre, tempo</span>
+          <span class="font-display text-[0.65rem] text-muted tracking-wider"><span id="charCount">0</span>/500</span>
+        </div>
+      </div>
+
+      <!-- Card 02 — Duration -->
+      <div class="card bg-surface border border-border rounded-card p-6 relative overflow-hidden animate-fade-up [animation-delay:0.1s]
+                  hover:border-border-glow transition-colors">
+        <div class="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-neon-dim to-transparent opacity-50"></div>
+        <div class="flex items-center gap-3 mb-4">
+          <span class="font-display text-[0.65rem] font-bold text-neon tracking-widest opacity-70">02</span>
+          <span class="font-display text-xs font-semibold text-dim tracking-wider uppercase">Set Duration</span>
+        </div>
+        <div class="flex items-center gap-5">
+          <div class="flex-1 relative h-9 flex items-center">
+            <input type="range" id="duration" min="5" max="300" value="15" step="1">
+            <div id="durationFill" class="absolute top-1/2 left-0 h-1.5 -translate-y-1/2 rounded-full pointer-events-none z-[1]
+                         bg-gradient-to-r from-neon-dim to-neon transition-[width] duration-75"></div>
+          </div>
+          <div class="flex flex-col items-end min-w-[64px]">
+            <span id="durationDisplay" class="font-display text-2xl font-bold text-neon tracking-wider"
+                  style="text-shadow:0 0 20px rgba(0,229,255,0.3)">0:15</span>
+            <span class="text-[0.6rem] text-muted tracking-widest uppercase mt-1">min:sec</span>
+          </div>
+        </div>
+        <div class="flex justify-between font-display text-[0.55rem] text-muted tracking-wider px-0.5 mt-1">
+          <span>0:05</span><span>1:00</span><span>2:00</span><span>3:00</span><span>4:00</span><span>5:00</span>
+        </div>
+      </div>
+
+      <!-- Generate Button -->
+      <button id="generateBtn"
+        class="w-full py-[18px] bg-gradient-to-br from-neon-dim to-[#004d5a] text-neon border border-neon-dim
+               rounded-card font-display text-sm font-bold tracking-[0.15em] cursor-pointer relative overflow-hidden
+               transition-all duration-300 mb-5 animate-fade-up [animation-delay:0.2s]
+               hover:from-[#005a6a] hover:to-[#003a45] hover:border-neon hover:-translate-y-0.5
+               disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:from-neon-dim disabled:hover:to-[#004d5a] disabled:hover:border-neon-dim"
+        style="box-shadow:none"
+        onmouseenter="if(!this.disabled)this.style.boxShadow='0 0 30px rgba(0,229,255,0.3), inset 0 0 30px rgba(0,229,255,0.05)'"
+        onmouseleave="this.style.boxShadow='none'"
+      >
+        <span class="btn-text inline-flex items-center gap-2.5">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 4px currentColor)">
+            <polygon points="5 3 19 12 5 21 5 3"/>
+          </svg>
+          Generate
+        </span>
+        <span class="btn-loading inline-flex items-center gap-2.5" hidden>
+          <span class="w-[18px] h-[18px] border-2 border-neon/20 border-t-neon rounded-full animate-spin-slow"></span>
+          Synthesizing...
+        </span>
+      </button>
+
+      <!-- Error -->
+      <div id="error" class="hidden bg-magenta/10 border border-magenta/30 rounded-[10px] px-[18px] py-3.5
+                   text-sm text-magenta mb-5 animate-shake"></div>
+
+      <!-- Player Card -->
+      <section id="playerSection" hidden
+        class="bg-surface border border-border rounded-card p-6 relative overflow-hidden animate-fade-up">
+        <div class="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-neon-dim to-transparent opacity-50"></div>
+        <div class="flex items-center gap-3 mb-5">
+          <span class="font-display text-[0.65rem] font-bold text-neon tracking-widest opacity-70">03</span>
+          <span class="font-display text-xs font-semibold text-dim tracking-wider uppercase">Your Track</span>
+          <span class="ml-auto font-display text-[0.55rem] font-bold tracking-[0.15em] text-neon bg-neon/10
+                       border border-neon-dim rounded-full px-3 py-1 animate-badge-pulse">READY</span>
+        </div>
+
+        <div id="waveform" class="rounded-[10px] overflow-hidden bg-base mb-5 py-2"></div>
+
+        <div class="flex items-center gap-4 mb-5">
+          <button id="playPauseBtn"
+            class="w-12 h-12 rounded-full bg-gradient-to-br from-neon-dim to-[#004d5a] border border-neon-dim
+                   text-neon flex items-center justify-center cursor-pointer transition-all duration-200 shrink-0
+                   hover:from-[#005a6a] hover:to-[#003a45] hover:border-neon hover:scale-105 active:scale-95"
+            style="box-shadow:none"
+            onmouseenter="this.style.boxShadow='0 0 20px rgba(0,229,255,0.3)'"
+            onmouseleave="this.style.boxShadow='none'"
+            title="Play / Pause (Space)">
+            <svg id="playIcon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+              <polygon points="6 3 20 12 6 21 6 3"/>
+            </svg>
+            <svg id="pauseIcon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" hidden>
+              <rect x="5" y="3" width="4" height="18" rx="1"/>
+              <rect x="15" y="3" width="4" height="18" rx="1"/>
+            </svg>
+          </button>
+          <div class="flex-1 flex items-center gap-2.5 font-display text-xs font-semibold text-dim tracking-wider">
+            <span id="currentTime">0:00</span>
+            <div class="flex-1 h-0.5 bg-border rounded overflow-hidden"></div>
+            <span id="totalTime">0:00</span>
+          </div>
+        </div>
+
+        <div class="flex gap-3">
+          <a id="downloadBtn" download
+            class="flex-1 inline-flex items-center justify-center gap-2 py-3.5 rounded-[10px]
+                   bg-gradient-to-br from-violet to-[#7b2dcc] text-white border border-violet
+                   font-display text-xs font-semibold tracking-wider uppercase cursor-pointer
+                   transition-all duration-200 no-underline
+                   hover:shadow-[0_0_24px_rgba(178,77,255,0.25)] hover:-translate-y-0.5">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            Download WAV
+          </a>
+          <button id="regenerateBtn"
+            class="flex-1 inline-flex items-center justify-center gap-2 py-3.5 rounded-[10px]
+                   bg-transparent text-dim border border-border
+                   font-display text-xs font-semibold tracking-wider uppercase cursor-pointer
+                   transition-all duration-200
+                   hover:border-neon-dim hover:text-neon hover:shadow-[0_0_16px_rgba(0,229,255,0.3)]">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10"/>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+            </svg>
+            Regenerate
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="mt-auto text-center pt-10 text-[0.7rem] text-muted tracking-wider">
+      <span>Powered by <strong class="text-dim font-bold">MusicGen</strong> &mdash; Meta AI</span>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

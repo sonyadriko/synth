@@ -20,7 +20,7 @@ Web app that generates instrumental music from text prompts using Meta's [MusicG
 | Frontend | HTML + Tailwind CSS + WaveSurfer.js |
 | Backend | FastAPI (Python) |
 | ML Model | MusicGen-small (300M params, Meta AI) |
-| Audio | soundfile, numpy |
+| Audio | soundfile (WAV export), numpy |
 | GPU | CUDA (NVIDIA) |
 
 ## Prerequisites
@@ -130,11 +130,11 @@ Serves generated WAV files.
 ## Known Issues
 
 - **Windows + audiocraft**: `spacy` dependency requires C++ Build Tools. Patch `conditioners.py` to make it optional (see Installation).
+- **Windows + torchaudio**: Newer `torchaudio.save()` requires `torchcodec`. Project uses `soundfile` instead (already handled in `generator.py`).
 - **triton warning**: Non-critical. Triton is not available on Windows; some xformers optimizations are skipped.
 - **First generation slow**: Model loads into GPU on first request (~10-30s). Subsequent generations are faster.
 
 ## License
 
 - **Code**: MIT
-- **MusicGen model weights**: [CC-BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) (non-commercial)
-"# synth" 
+- **MusicGen model weights**: [CC-BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) (non-commercial) 
